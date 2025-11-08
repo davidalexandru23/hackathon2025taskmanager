@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: taskmanager-api
+    env: node
+    plan: free
+    buildCommand: |
+      npm install
+      npx prisma generate
+      npx prisma db push
+    startCommand: node src/server.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: UPLOAD_DIR
+        value: uploads
+    autoDeploy: true
+    headers:
+      - key: Access-Control-Allow-Origin
+        value: "*"
+    healthCheckPath: /health
+    regions:
+      - frankfurt
