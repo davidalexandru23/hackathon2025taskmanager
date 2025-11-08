@@ -1,13 +1,17 @@
-import {PrismaClient} from '@prisma/client';
 
-export const prisma = new PrismaClient();
+import { PrismaClient } from "@prisma/client";
 
-prisma.$on("beforeExit", () => {
-  console.log(" Prisma Client disconnecting...");
+export const prisma = new PrismaClient({
+
 });
 
-process.on("SIGINT", async () => {
-  await prisma.$disconnect();
-  console.log("Prisma disconnected (SIGINT).");
-  process.exit(0);
-});
+
+const shutdown = async (code = 0) => {
+  try {
+    await prisma.$disconnect();
+  } catch {}
+  process.exit(code);
+};
+
+process.on("SIGINT", () => shutdown(0));
+process.on("SIGTERM", () => shutdown(0));

@@ -5,46 +5,81 @@ import dotenv from "dotenv";
 import rateLimit from "express-rate-limit";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { port } from "effect/Config";
 
 
+import authRoutes from "./routes/auth.js";
+import workspaceRoutes from "./routes/workspaces.js";
+import taskRoutes from "./routes/tasks.js";
+import commentRoutes from "./routes/comments.js";
+import uploadRoutes from "./routes/uploads.js";
+import sseRoutes, { broadcast } from "./sse.js";
 
 
 dotenv.config();
 
-const app=express();
-const __dirname=path.dirname(fileURLToPath(import.meta.url));
 
-// middlewares
+const app = express();
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
 
 app.use(cors());
-app.use(express.json({limit:"1mb"}));
+app.use(express.json({ limit: "1mb" }));
 app.use(morgan("dev"));
-app.use(rateLimit({windowMs:60_000,max:120}));
-app.use("/uploads",express.static(path.resolve(__dirname,"..",process.env.UPLOAD_DIR||"uploads")));
+app.use(
+  rateLimit({
+    windowMs: 60_000,
+    max: 120,
+    standardHeaders: true,
+    legacyHeaders: false,
+  })
+);
 
-//rute
 
-app.use("/api/v1/auth",authRoles);
-app.use("/api/v1",workspaceRoutes);
-app.use("/api/v1", taskRoutes(broadcast));
-app.use("/api/v1", commentRoutes(broadcast));
-app.use("/api/v1", analyticsRoutes);
-app.use("/api/v1", uploadRoutes);
+const uploadDir = process.env.UPLOAD_DIR || "uploads";
+app.use(
+  "/uploads",
+  express.static(path.resolve(__dirname, "..", uploadDir), {
+    fallthrough: true,
+    index: false,
+    maxAge: "1h",
+  })
+);
 
-//endpoint live update
-app.use("/api/v1/realtime",sseRoutes);
 
-// error handle
+const API_PREFIX = "/api/v1";
 
-app.use((err,req,res,next)=>{
-    console.error(err);
-    res.status(err.status||500).json({error:err.message||"Internal server error"});
+
+app.use(`${API_PREFIX}/auth`, authRoutes);
+app.use(API_PREFIX, workspaceRoutes);
+app.use(API_PREFIX, taskRoutes(broadcast));
+app.use(API_PREFIX, commentRoutes(broadcast));
+app.use(API_PREFIX, uploadRoutes);
+
+
+app.use(`${API_PREFIX}/realtime`, sseRoutes);
+
+
+app.use((req, res, next) => {
+  if (req.path.startsWith(API_PREFIX)) {
+    return res.status(404).json({
+      error: { code: "NOT_FOUND", message: "Route not found" },
+    });
+  }
+  next();
 });
 
-// start server
 
-const PORT=process.env.PORT||4000;
-app.listen(port,()=>{
-    console.log(`dam pedale ${PORT}`);
+app.use((err, _req, res, _next) => {
+  console.error(err);
+  return res.status(err.status || 500).json({
+    error: { code: err.code || "INTERNAL", message: err.message || "Server error" },
+  });
+});
+
+//start
+const PORT = process.env.PORT || 4000;
+app.listen(PORT, () => {
+  console.log(`dam pedale pe  http://localhost:${PORT}`);
+  console.log(`static upload la/uploads`);
+  console.log(`API prefix: ${API_PREFIX}`);
 });
