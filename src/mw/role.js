@@ -16,7 +16,7 @@ export function requireWorkspaceRole(minRole = "viewer") {
         if (!worskspaceId) {
             return res.status(400).json({error:"workspaceId is required"});
         }
-    }
+    
 
     const userId=req.user?.id;
     if (!userId) {
@@ -29,4 +29,21 @@ export function requireWorkspaceRole(minRole = "viewer") {
     });
 
     if(!member)
+    {
+        return res.status(403).json({error:"Access denied"});
+    }
+
+    const hasEnoughRole=roles[member.role]>=roles[minRole];
+    if (!hasEnoughRole) {
+        return res.status(403).json({error:"Insufficient permissions"});
+    }
+    return next();
         }
+ catch (err) {
+    console.error("reuireWorkspaceRole error:", err);
+    return res.status(500).json({error:" server error while checking role"});
+}
+
+    }
+
+    
